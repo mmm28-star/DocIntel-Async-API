@@ -51,6 +51,14 @@ curl http://localhost:8000/result/<job_id>
 
 You can also upload a text file with `-F "file=@sample_data/invoice_1.txt"`.
 
+## Listing jobs
+
+`GET /jobs` returns recent jobs, newest first. Optional query parameters: `status` (QUEUED, PROCESSING, COMPLETED or FAILED), `limit` (1 to 100, default 20) and `offset`.
+
+## Retries
+
+The worker tries each job up to `MAX_ATTEMPTS` times (default 3), waiting `RETRY_DELAY_SECONDS` (default 1) between attempts, before marking it `FAILED`.
+
 ## Output
 
 A completed job returns the six required fields (`document_type`, `invoice_number`, `invoice_date`, `vendor_name`, `currency`, `total_amount`), optional `due_date` and `tax_amount`, a fixed `confidence_score`, and a summary such as:
@@ -80,6 +88,7 @@ Design notes are in `docs/ARCHITECTURE.md`. The processor is rule-based on purpo
 - PDFs and images are not parsed. A binary upload is stored as a placeholder string.
 - Line items, addresses, PO number and payment terms exist in the schema but are never filled in.
 - The confidence score is a fixed value of 0.7, not a measured one.
-- There is no authentication, no retry for failed jobs and no job listing endpoint.
+- There is no authentication. Jobs are not separated per user.
+- Failed jobs are retried (3 attempts, 1 second apart by default) with the whole job repeated. The extractor is deterministic, so retries help with transient failures such as a database outage, not with input it cannot parse.
 - The Kubernetes folder only holds a placeholder README.
 - The tests stub the database and queue. The full Docker Compose stack is not covered by automated tests.
