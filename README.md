@@ -61,7 +61,7 @@ The worker tries each job up to `MAX_ATTEMPTS` times (default 3), waiting `RETRY
 
 ## Output
 
-A completed job returns the six required fields (`document_type`, `invoice_number`, `invoice_date`, `vendor_name`, `currency`, `total_amount`), optional `due_date` and `tax_amount`, a fixed `confidence_score`, and a summary such as:
+A completed job returns the six required fields (`document_type`, `invoice_number`, `invoice_date`, `vendor_name`, `currency`, `total_amount`), optional `due_date`, `tax_amount`, `po_number` and `payment_terms`, a `confidence_score` between 0 and 1, and a summary such as:
 
 ```
 Invoice INV-1001 from Acme Corporation dated 2026-03-01 with total USD 1200.50.
@@ -85,9 +85,10 @@ Design notes are in `docs/ARCHITECTURE.md`. The processor is rule-based on purpo
 ## Known limitations
 
 - Extraction is a set of regular expressions. It works on plain-text English invoices that follow a labelled layout and will miss other formats. The vendor name stops at the next field label, so a vendor whose name contains a word such as Total or Invoice is cut short.
+- Uploads and text larger than 1 MB (`MAX_UPLOAD_BYTES`) are rejected with HTTP 413.
 - PDFs and images are not parsed. A binary upload is stored as a placeholder string.
-- Line items, addresses, PO number and payment terms exist in the schema but are never filled in.
-- The confidence score is a fixed value of 0.7, not a measured one.
+- Line items and addresses exist in the schema but are never filled in. The PO number and payment terms are only picked up when they are labelled, for example `PO Number: PO-7731` and `Payment Terms: Net 30`.
+- The confidence score is the weighted share of fields found in the text. It measures completeness, not whether the values are correct.
 - There is no authentication. Jobs are not separated per user.
 - Failed jobs are retried (3 attempts, 1 second apart by default) with the whole job repeated. The extractor is deterministic, so retries help with transient failures such as a database outage, not with input it cannot parse.
 - The Kubernetes folder only holds a placeholder README.
